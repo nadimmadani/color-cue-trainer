@@ -1,0 +1,794 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Color Cue Trainer (Custom Names + Random Timing)</title>
+  <style>
+    :root{
+      --bg1:#0b1020;
+      --bg2:#121a33;
+      --card: rgba(255,255,255,.08);
+      --stroke: rgba(255,255,255,.14);
+      --text: rgba(255,255,255,.92);
+      --muted: rgba(255,255,255,.62);
+      --shadow: 0 18px 60px rgba(0,0,0,.45);
+      --radius: 18px;
+      --accent: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      color: var(--text);
+      background:
+        radial-gradient(1200px 800px at 20% 10%, rgba(120,160,255,.20), transparent 60%),
+        radial-gradient(900px 700px at 85% 30%, rgba(200,120,255,.18), transparent 55%),
+        linear-gradient(180deg, var(--bg1), var(--bg2));
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding: 18px;
+    }
+    .app{
+      width: min(1020px, 100%);
+      display:grid;
+      grid-template-columns: 1.2fr .8fr;
+      gap: 16px;
+    }
+    @media (max-width: 900px){
+      .app{ grid-template-columns: 1fr; }
+    }
+    .panel{
+      background: var(--card);
+      border: 1px solid var(--stroke);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      overflow: hidden;
+    }
+    .header{
+      padding: 18px 18px 10px;
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap: 12px;
+    }
+    .title{ line-height:1.15; }
+    h1{
+      font-size: 24px;
+      margin:0;
+      letter-spacing: .2px;
+    }
+    .sub{
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .controls{
+      padding: 14px 18px 18px;
+      border-top: 1px solid var(--stroke);
+      display:grid;
+      gap: 14px;
+    }
+    .row{
+      display:flex;
+      gap: 12px;
+      align-items:center;
+      flex-wrap: wrap;
+    }
+    .btn{
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(255,255,255,.10);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 14px;
+      cursor:pointer;
+      font-weight: 700;
+      letter-spacing:.2px;
+      transition: transform .08s ease, background .2s ease, border .2s ease;
+      user-select:none;
+    }
+    .btn:hover{ background: rgba(255,255,255,.14); }
+    .btn:active{ transform: scale(.98); }
+    .btn.primary{
+      background: rgba(255,255,255,.16);
+      border-color: rgba(255,255,255,.20);
+    }
+    .btn.danger{
+      background: rgba(255,90,90,.18);
+      border-color: rgba(255,90,90,.30);
+    }
+    .btn:disabled{ opacity: .45; cursor:not-allowed; }
+
+    .field{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      padding: 10px 12px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.16);
+      border-radius: 14px;
+    }
+    .field label{
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    input[type="number"], input[type="text"]{
+      padding: 8px 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.18);
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      outline: none;
+    }
+    input[type="number"]{ width: 92px; }
+    input[type="range"]{ width: 220px; }
+
+    .toggle{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.16);
+      user-select:none;
+    }
+    .toggle input{ transform: scale(1.05); }
+
+    .stage{
+      padding: 18px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      position: relative;
+      min-height: 420px;
+    }
+    @media (max-width: 900px){
+      .stage{ min-height: 360px; }
+    }
+    .cueWrap{
+      width: min(520px, 100%);
+      display:grid;
+      place-items:center;
+      gap: 14px;
+    }
+    .ring{
+      width: 240px;
+      height: 240px;
+      position: relative;
+      display:grid;
+      place-items:center;
+    }
+    .ring svg{
+      position:absolute;
+      inset:0;
+      transform: rotate(-90deg);
+    }
+    .ring .bg{ stroke: rgba(255,255,255,.14); }
+    .ring .fg{
+      stroke: var(--accent);
+      stroke-linecap: round;
+      filter: drop-shadow(0 0 10px rgba(255,255,255,.25));
+      transition: stroke .2s ease;
+    }
+    .orb{
+      width: 178px;
+      height: 178px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.40), rgba(255,255,255,0) 55%),
+                  radial-gradient(circle at 70% 75%, rgba(0,0,0,.22), rgba(0,0,0,0) 60%),
+                  var(--accent);
+      box-shadow: 0 18px 55px rgba(0,0,0,.35), 0 0 0 10px rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.14);
+      transform: translateZ(0);
+      animation: pop .22s ease;
+    }
+    @keyframes pop{ from{ transform: scale(.94); filter: brightness(.9); } to{ transform: scale(1); filter: brightness(1);} }
+
+    .name{
+      font-size: 34px;
+      letter-spacing: 1.2px;
+      font-weight: 900;
+      text-transform: uppercase;
+      text-align:center;
+      padding: 0 10px;
+    }
+    .meta{
+      color: var(--muted);
+      font-size: 13px;
+      text-align:center;
+      max-width: 460px;
+    }
+
+    .side{
+      padding: 18px;
+      display:grid;
+      gap: 14px;
+    }
+    .chip{
+      display:inline-flex;
+      align-items:center;
+      gap:10px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.16);
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .history{
+      padding: 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.16);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+      line-height: 1.45;
+      color: rgba(255,255,255,.82);
+      min-height: 220px;
+    }
+
+    details{
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.16);
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+    summary{
+      cursor:pointer;
+      font-weight: 800;
+      color: rgba(255,255,255,.86);
+      user-select:none;
+      list-style: none;
+    }
+    summary::-webkit-details-marker{ display:none; }
+    .grid{
+      margin-top: 10px;
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 520px){
+      .grid{ grid-template-columns: 1fr; }
+    }
+    .hint{ color: var(--muted); font-size: 12px; margin-top: 6px; }
+
+    .overlay{
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.55);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      padding: 18px;
+      z-index: 50;
+    }
+    .overlay.show{ display:flex; }
+    .modal{
+      width: min(560px, 100%);
+      background: rgba(20,28,58,.88);
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      padding: 18px;
+    }
+    .modal h2{ margin: 0 0 8px; font-size: 18px; }
+    .modal p{ margin: 0 0 14px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="panel">
+      <div class="header">
+        <div class="title">
+          <h1>Color Cue Trainer</h1>
+          <div class="sub">Custom labels per color/drill + randomized interval each cue (default 10–45s). Tap <b>Start</b> once to unlock audio.</div>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="startBtn">Start</button>
+          <button class="btn danger" id="stopBtn" disabled>Stop</button>
+          <button class="btn" id="testBtn">Test</button>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="cueWrap">
+          <div class="ring" aria-label="countdown ring">
+            <svg viewBox="0 0 120 120" width="240" height="240">
+              <circle class="bg" cx="60" cy="60" r="52" fill="none" stroke-width="10"></circle>
+              <circle class="fg" id="ringFg" cx="60" cy="60" r="52" fill="none" stroke-width="10"
+                      stroke-dasharray="326.73" stroke-dashoffset="0"></circle>
+            </svg>
+            <div class="orb" id="orb" title="current cue"></div>
+          </div>
+
+          <div class="name" id="cueName">—</div>
+          <div class="meta" id="meta">Ready.</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="row">
+          <div class="field">
+            <label>Random time min (s)</label>
+            <input id="minSec" type="number" min="1" step="1" value="10" />
+          </div>
+          <div class="field">
+            <label>Random time max (s)</label>
+            <input id="maxSec" type="number" min="1" step="1" value="45" />
+          </div>
+
+          <div class="field" style="flex:1; min-width: 260px;">
+            <label>Volume</label>
+            <input id="volume" type="range" min="0" max="1" step="0.01" value="0.55" />
+            <span id="volLabel" style="color:var(--muted); font-size:13px;">0.55</span>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="toggle"><input id="noRepeat" type="checkbox" checked /> No immediate repeats</div>
+          <div class="toggle"><input id="useTone" type="checkbox" checked /> Earcon tones</div>
+
+          <!-- CHANGED: Speak label ON by default -->
+          <div class="toggle"><input id="useSpeech" type="checkbox" checked /> Speak label</div>
+        </div>
+
+        <details id="labelEditor">
+          <summary>Edit drill names (saved on this device)</summary>
+          <div class="grid">
+            <div class="field"><label style="width:70px;">Red</label><input id="lbl_red" type="text" /></div>
+            <div class="field"><label style="width:70px;">White</label><input id="lbl_white" type="text" /></div>
+            <div class="field"><label style="width:70px;">Blue</label><input id="lbl_blue" type="text" /></div>
+            <div class="field"><label style="width:70px;">Green</label><input id="lbl_green" type="text" /></div>
+            <div class="field"><label style="width:70px;">Purple</label><input id="lbl_purple" type="text" /></div>
+            <div class="row" style="gap:10px;">
+              <button class="btn" id="saveLabelsBtn" type="button">Save names</button>
+              <button class="btn" id="resetLabelsBtn" type="button">Reset</button>
+            </div>
+          </div>
+          <div class="hint">These names are what display on-screen and (optionally) get spoken aloud.</div>
+        </details>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="side">
+        <div class="chip">Status: <b id="statusText" style="color:var(--text);">Stopped</b></div>
+        <div class="chip" id="nextChip">Next cue in: <b id="nextIn" style="color:var(--text);">—</b></div>
+        <div class="history" id="history">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay show" id="overlay">
+    <div class="modal">
+      <h2>Tap Start to enable audio</h2>
+      <p>Browsers (especially iPhone Safari) block sound until a user gesture. Tap <b>Start</b> to begin.</p>
+      <div class="row">
+        <button class="btn primary" id="overlayStart">Start</button>
+        <button class="btn" id="overlayClose">Not now</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const COLORS = ["red", "white", "blue", "green", "purple"];
+
+  const UI_COLOR = {
+    red:    "#ff3b30",
+    white:  "#f5f7ff",
+    blue:   "#0a84ff",
+    green:  "#34c759",
+    purple: "#af52de",
+  };
+
+  // Distinct earcon "melodies" per color
+  const EARCONS = {
+    red: [
+      {t:0.00, f:587.33, d:0.10, type:"sawtooth"},
+      {t:0.12, f:440.00, d:0.12, type:"sawtooth"},
+      {t:0.28, f:392.00, d:0.10, type:"sawtooth"},
+    ],
+    white: [
+      {t:0.00, f:988.00, d:0.08, type:"triangle"},
+      {t:0.10, f:1318.51, d:0.06, type:"triangle"},
+    ],
+    blue: [
+      {t:0.00, f:392.00, d:0.12, type:"sine"},
+      {t:0.14, f:523.25, d:0.14, type:"sine"},
+      {t:0.32, f:659.25, d:0.16, type:"sine"},
+    ],
+    green: [
+      {t:0.00, f:659.25, d:0.08, type:"square"},
+      {t:0.10, f:659.25, d:0.08, type:"square"},
+      {t:0.20, f:784.00, d:0.10, type:"square"},
+    ],
+    purple: [
+      {t:0.00, f:466.16, d:0.16, type:"sine"},
+      {t:0.00, f:587.33, d:0.16, type:"sine"},
+      {t:0.18, f:698.46, d:0.18, type:"sine"},
+    ],
+  };
+
+  const LABELS_KEY = "colorCueLabels_v1";
+
+  const DEFAULT_LABELS = {
+    red: "Red",
+    white: "White",
+    blue: "Blue",
+    green: "Green",
+    purple: "Purple"
+  };
+
+  function loadLabels(){
+    try{
+      const raw = localStorage.getItem(LABELS_KEY);
+      if (!raw) return {...DEFAULT_LABELS};
+      const parsed = JSON.parse(raw);
+      return {...DEFAULT_LABELS, ...parsed};
+    } catch {
+      return {...DEFAULT_LABELS};
+    }
+  }
+
+  function saveLabels(labels){
+    localStorage.setItem(LABELS_KEY, JSON.stringify(labels));
+  }
+
+  let labels = loadLabels();
+
+  // UI refs
+  const startBtn = document.getElementById("startBtn");
+  const stopBtn  = document.getElementById("stopBtn");
+  const testBtn  = document.getElementById("testBtn");
+
+  const minSecInput = document.getElementById("minSec");
+  const maxSecInput = document.getElementById("maxSec");
+  const volumeInput = document.getElementById("volume");
+  const volLabel = document.getElementById("volLabel");
+
+  const noRepeatInput = document.getElementById("noRepeat");
+  const useToneInput = document.getElementById("useTone");
+  const useSpeechInput = document.getElementById("useSpeech");
+
+  const orb = document.getElementById("orb");
+  const cueName = document.getElementById("cueName");
+  const meta = document.getElementById("meta");
+  const historyEl = document.getElementById("history");
+  const statusText = document.getElementById("statusText");
+  const nextInEl = document.getElementById("nextIn");
+
+  const ringFg = document.getElementById("ringFg");
+  const CIRC = 2 * Math.PI * 52;
+  ringFg.style.strokeDasharray = String(CIRC);
+  ringFg.style.strokeDashoffset = "0";
+
+  const overlay = document.getElementById("overlay");
+  const overlayStart = document.getElementById("overlayStart");
+  const overlayClose = document.getElementById("overlayClose");
+
+  const lblRed = document.getElementById("lbl_red");
+  const lblWhite = document.getElementById("lbl_white");
+  const lblBlue = document.getElementById("lbl_blue");
+  const lblGreen = document.getElementById("lbl_green");
+  const lblPurple = document.getElementById("lbl_purple");
+  const saveLabelsBtn = document.getElementById("saveLabelsBtn");
+  const resetLabelsBtn = document.getElementById("resetLabelsBtn");
+
+  // Audio
+  let audioCtx = null;
+  let masterGain = null;
+  let compressor = null;
+
+  // Timers
+  let nextTimeoutId = null;
+  let ringTimerId = null;
+  let nextCountdownId = null;
+
+  let lastColor = null;
+  let history = [];
+
+  // State
+  let currentIntervalSec = null;
+  let nextCueAtPerf = null;
+
+  function ensureAudio() {
+    if (audioCtx) return;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    compressor = audioCtx.createDynamicsCompressor();
+    compressor.threshold.setValueAtTime(-22, audioCtx.currentTime);
+    compressor.knee.setValueAtTime(18, audioCtx.currentTime);
+    compressor.ratio.setValueAtTime(6, audioCtx.currentTime);
+    compressor.attack.setValueAtTime(0.004, audioCtx.currentTime);
+    compressor.release.setValueAtTime(0.12, audioCtx.currentTime);
+
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = parseFloat(volumeInput.value);
+
+    compressor.connect(masterGain);
+    masterGain.connect(audioCtx.destination);
+  }
+
+  function setVolume(v){
+    volLabel.textContent = Number(v).toFixed(2);
+    if (masterGain) masterGain.gain.value = parseFloat(v);
+  }
+
+  function sanitizeLabel(s){
+    const t = String(s ?? "").trim();
+    return t.length ? t : null;
+  }
+
+  function getLabel(color){
+    return sanitizeLabel(labels[color]) || DEFAULT_LABELS[color];
+  }
+
+  function readMinMax(){
+    let minS = parseInt(minSecInput.value || "10", 10);
+    let maxS = parseInt(maxSecInput.value || "45", 10);
+    if (!Number.isFinite(minS) || minS < 1) minS = 1;
+    if (!Number.isFinite(maxS) || maxS < 1) maxS = 1;
+    if (maxS < minS) maxS = minS;
+
+    minSecInput.value = String(minS);
+    maxSecInput.value = String(maxS);
+    return {minS, maxS};
+  }
+
+  function randomIntervalSeconds(){
+    const {minS, maxS} = readMinMax();
+    const span = (maxS - minS) + 1;
+    return minS + Math.floor(Math.random() * span);
+  }
+
+  function pickRandomColor() {
+    let choices = COLORS.slice();
+    if (noRepeatInput.checked && lastColor && choices.length > 1) {
+      choices = choices.filter(c => c !== lastColor);
+    }
+    return choices[Math.floor(Math.random() * choices.length)];
+  }
+
+  function playTone({f, d, type}, startAt){
+    const now = startAt;
+    const osc = audioCtx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(f, now);
+
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(1.0, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + d);
+
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(
+      (type === "sawtooth" || type === "square") ? 1600 : 6500,
+      now
+    );
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(compressor);
+
+    osc.start(now);
+    osc.stop(now + d);
+  }
+
+  function speakText(text){
+    if (!useSpeechInput.checked) return;
+    if (!("speechSynthesis" in window)) return;
+    try{
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = 1.05;
+      u.pitch = 1.0;
+      u.volume = 1.0;
+      window.speechSynthesis.speak(u);
+    } catch {}
+  }
+
+  function updateUI(color, detail){
+    document.documentElement.style.setProperty("--accent", UI_COLOR[color]);
+    orb.style.background =
+      `radial-gradient(circle at 30% 25%, rgba(255,255,255,.42), rgba(255,255,255,0) 55%),
+       radial-gradient(circle at 70% 75%, rgba(0,0,0,.22), rgba(0,0,0,0) 60%),
+       ${UI_COLOR[color]}`;
+
+    cueName.textContent = getLabel(color).toUpperCase();
+    meta.textContent = detail;
+
+    history.unshift(`${new Date().toLocaleTimeString()}  —  ${getLabel(color)} (${color})`);
+    history = history.slice(0, 22);
+    historyEl.textContent = history.join("\n");
+  }
+
+  function playCue(color){
+    ensureAudio();
+    const now = audioCtx.currentTime;
+
+    if (useToneInput.checked) {
+      for (const note of EARCONS[color]) {
+        playTone(note, now + note.t);
+      }
+    }
+
+    speakText(getLabel(color));
+    lastColor = color;
+
+    const detail = [
+      useToneInput.checked ? "earcon" : "no tone",
+      useSpeechInput.checked ? "speech on" : "speech off",
+      currentIntervalSec ? `next in ${currentIntervalSec}s` : null
+    ].filter(Boolean).join(" • ");
+
+    updateUI(color, detail);
+  }
+
+  function stopRing(){
+    if (ringTimerId) clearInterval(ringTimerId);
+    ringTimerId = null;
+    ringFg.style.strokeDashoffset = "0";
+  }
+
+  function startRing(durationSec){
+    stopRing();
+    const start = performance.now();
+    ringFg.style.strokeDashoffset = String(CIRC);
+
+    ringTimerId = setInterval(() => {
+      const elapsed = (performance.now() - start) / 1000;
+      const frac = Math.min(1, elapsed / durationSec);
+      const offset = CIRC * (1 - frac);
+      ringFg.style.strokeDashoffset = String(offset);
+
+      if (frac >= 1) {
+        clearInterval(ringTimerId);
+        ringTimerId = null;
+      }
+    }, 33);
+  }
+
+  function stopNextCountdown(){
+    if (nextCountdownId) clearInterval(nextCountdownId);
+    nextCountdownId = null;
+    nextInEl.textContent = "—";
+  }
+
+  function startNextCountdown(){
+    stopNextCountdown();
+    if (nextCueAtPerf == null) return;
+
+    const update = () => {
+      const remainMs = Math.max(0, nextCueAtPerf - performance.now());
+      const remainSec = Math.ceil(remainMs / 1000);
+      nextInEl.textContent = String(remainSec) + "s";
+    };
+
+    update();
+    nextCountdownId = setInterval(update, 250);
+  }
+
+  function clearTimers(){
+    if (nextTimeoutId) clearTimeout(nextTimeoutId);
+    nextTimeoutId = null;
+    stopRing();
+    stopNextCountdown();
+    nextCueAtPerf = null;
+    currentIntervalSec = null;
+  }
+
+  function scheduleNextCue(){
+    currentIntervalSec = randomIntervalSeconds();
+    nextCueAtPerf = performance.now() + currentIntervalSec * 1000;
+
+    startRing(currentIntervalSec);
+    startNextCountdown();
+
+    nextTimeoutId = setTimeout(() => {
+      playCue(pickRandomColor());
+      scheduleNextCue();
+    }, currentIntervalSec * 1000);
+  }
+
+  function setStatus(s){
+    statusText.textContent = s;
+  }
+
+  function startLoop(){
+    ensureAudio();
+    overlay.classList.remove("show");
+
+    if (audioCtx.state === "suspended") audioCtx.resume();
+
+    // CHANGED: prime speech on Start (helps iOS web views)
+    speakText("Start");
+
+    clearTimers();
+    setStatus("Running");
+
+    playCue(pickRandomColor());
+    scheduleNextCue();
+
+    startBtn.disabled = true;
+    stopBtn.disabled = false;
+  }
+
+  function stopLoop(){
+    clearTimers();
+    setStatus("Stopped");
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+  }
+
+  // Label editor wiring
+  function syncLabelInputs(){
+    lblRed.value = getLabel("red");
+    lblWhite.value = getLabel("white");
+    lblBlue.value = getLabel("blue");
+    lblGreen.value = getLabel("green");
+    lblPurple.value = getLabel("purple");
+  }
+
+  saveLabelsBtn.addEventListener("click", () => {
+    labels = {
+      red: sanitizeLabel(lblRed.value) || DEFAULT_LABELS.red,
+      white: sanitizeLabel(lblWhite.value) || DEFAULT_LABELS.white,
+      blue: sanitizeLabel(lblBlue.value) || DEFAULT_LABELS.blue,
+      green: sanitizeLabel(lblGreen.value) || DEFAULT_LABELS.green,
+      purple: sanitizeLabel(lblPurple.value) || DEFAULT_LABELS.purple,
+    };
+    saveLabels(labels);
+    if (lastColor) cueName.textContent = getLabel(lastColor).toUpperCase();
+  });
+
+  resetLabelsBtn.addEventListener("click", () => {
+    labels = {...DEFAULT_LABELS};
+    saveLabels(labels);
+    syncLabelInputs();
+    if (lastColor) cueName.textContent = getLabel(lastColor).toUpperCase();
+  });
+
+  overlayStart.addEventListener("click", startLoop);
+  overlayClose.addEventListener("click", () => overlay.classList.remove("show"));
+
+  volumeInput.addEventListener("input", e => setVolume(e.target.value));
+  startBtn.addEventListener("click", startLoop);
+  stopBtn.addEventListener("click", stopLoop);
+
+  testBtn.addEventListener("click", () => {
+    ensureAudio();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+
+    // CHANGED: prime speech on Test too (sometimes needed)
+    speakText("Test");
+
+    playCue(pickRandomColor());
+  });
+
+  // If min/max change while running, apply next schedule immediately
+  minSecInput.addEventListener("change", () => { if (nextTimeoutId) { clearTimeout(nextTimeoutId); scheduleNextCue(); }});
+  maxSecInput.addEventListener("change", () => { if (nextTimeoutId) { clearTimeout(nextTimeoutId); scheduleNextCue(); }});
+
+  // Init
+  setVolume(volumeInput.value);
+  syncLabelInputs();
+  cueName.textContent = "—";
+  meta.textContent = "Ready. Tap Start.";
+  setStatus("Stopped");
+})();
+</script>
+</body>
+</html>
